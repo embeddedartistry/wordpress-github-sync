@@ -64,6 +64,20 @@ The sync action is based on two web hooks:
 
 The plugin runs the import/export path as the configured user (set in the Wordpress front-end settings page for this plugin). This user must have the appropriate permissions to access the relevant content.
 
+## GitHub API Errors and Rate Limits
+
+All API calls go through `Wordpress_GitHub_Sync_Base_Client::call()` (`lib/client/base.php`), which retries transient failures:
+
+| Failure | WP-CLI / cron | Interactive (e.g. saving in wp-admin) |
+| --- | --- | --- |
+| Network error, timeout, 5xx | Retry up to 3 times, backing off 1s, 2s, 4s | One retry after 1s |
+| Rate limit (429, or 403 with `Retry-After`, an exhausted quota, or a rate-limit message) | Wait for `Retry-After`, else `x-ratelimit-reset`, else 60s doubling; give up if the wait exceeds 15 minutes | Fail at once with a "Retry after <time>" error |
+| Other 4xx | No retry | No retry |
+
+In WP-CLI and cron, writes (PUT/DELETE) are spaced at least 1 second apart, per GitHub's guidance for bulk clients. The request timeout is 20 seconds.
+
+A retried write whose first attempt actually succeeded (the response was lost) fails with a 409/422 on the retry; re-running the export resolves it.
+
 ## Reusable Blocks
 
 Reusable blocks (`wp_block`, shown as "synced patterns" in newer WordPress) are synced bidirectionally to:
