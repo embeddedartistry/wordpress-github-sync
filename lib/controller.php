@@ -204,6 +204,19 @@ class Wordpress_GitHub_Sync_Controller {
     }
 
     /**
+     * Re-exports a post after a REST save has written its meta and terms.
+     *
+     * Called on rest_after_insert_{post_type}.
+     *
+     * @param WP_Post $post Inserted or updated post.
+     *
+     * @return boolean
+     */
+    public function export_rest_post( $post ) {
+        return $this->export_post( $post->ID );
+    }
+
+    /**
      * Removes the post from the tree.
      *
      * Called the delete_post hook.

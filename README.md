@@ -25,6 +25,7 @@ Specified types:
 - Field Atlas entries
 - Glossary entries
 - WooCommerce products and product variations
+- Reusable blocks (synced patterns, `wp_block`)
 
 Caveats:
 
@@ -61,6 +62,23 @@ The sync action is based on two web hooks:
 2. A sync of all changed files triggered by GitHub's `push` web hook (outbound API call)
 
 The plugin runs the import/export path as the configured user (set in the Wordpress front-end settings page for this plugin). This user must have the appropriate permissions to access the relevant content.
+
+## Reusable Blocks
+
+Reusable blocks (`wp_block`, shown as "synced patterns" in newer WordPress) are synced bidirectionally to:
+
+```
+reusable-blocks/<slug>.md
+```
+
+The body is the raw block markup, written and read verbatim: Markdown conversion is skipped in both directions so the `<!-- wp:... {json} -->` delimiters survive a round trip (see `wghs_is_raw_content_type()` and the `wghs_raw_content_post_types` filter). The frontmatter adds:
+
+- `sync_status`: `synced` (the WordPress default) or `unsynced` (a plain pattern whose inserted copies are detached)
+- `pattern_categories`: names of `wp_pattern_category` terms, when any are assigned
+
+`link`, `tags`, and `categories` are omitted, as they do not apply to blocks.
+
+The block editor saves through REST, which writes post meta and terms after `save_post` fires, so the plugin re-exports on `rest_after_insert_wp_block`. An unchanged file is not recommitted.
 
 ## WooCommerce Products
 

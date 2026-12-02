@@ -160,6 +160,12 @@ class Wordpress_GitHub_Sync_Post {
     public function post_content() {
         $content = $this->post->post_content;
 
+        // Reusable blocks are raw block markup; Markdown conversion would
+        // mangle the <!-- wp:... --> delimiters and their JSON attributes.
+        if ( wghs_is_raw_content_type( $this->type() ) ) {
+            return apply_filters( 'wghs_content_export', $content, $this );
+        }
+
         if ( function_exists( 'wpmarkdown_html_to_markdown' ) ) {
             $content = wpmarkdown_html_to_markdown( $content );
         } else if ( class_exists( 'WPCom_Markdown' ) ) {
@@ -249,6 +255,9 @@ class Wordpress_GitHub_Sync_Post {
 				break;
             case 'product':
                 $name = 'products';
+                break;
+            case 'wp_block':
+                $name = 'reusable-blocks';
                 break;
             case 'product_variation':
                 $parent_id = $this->post->post_parent;
@@ -457,6 +466,22 @@ class Wordpress_GitHub_Sync_Post {
             if ( $module ) {
                 $exploded_module_name = explode( '(', $module->name );
                 $meta['module'] = trim( $exploded_module_name[0] );
+            }
+        }
+
+        // Reusable block metadata. A wp_block has no meaningful permalink,
+        // tags, or categories; it has a sync status and pattern categories.
+        if ( 'wp_block' === get_post_type( $this->post ) ) {
+            unset( $meta['link'], $meta['tags'], $meta['categories'] );
+
+            $sync_status = get_post_meta( $this->id, 'wp_pattern_sync_status', true );
+            $meta['sync_status'] = 'unsynced' === $sync_status ? 'unsynced' : 'synced';
+
+            if ( taxonomy_exists( 'wp_pattern_category' ) ) {
+                $terms = wp_get_object_terms( $this->id, 'wp_pattern_category', array( 'fields' => 'names' ) );
+                if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) {
+                    $meta['pattern_categories'] = $terms;
+                }
             }
         }
 

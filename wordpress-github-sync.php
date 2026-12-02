@@ -137,6 +137,13 @@ class Wordpress_GitHub_Sync {
         // Controller actions.
         add_action( 'save_post', array( $this->controller, 'export_post' ) );
         add_action( 'delete_post', array( $this->controller, 'delete_post' ) );
+
+        // The block editor saves through REST, which writes post meta and
+        // taxonomy terms *after* save_post fires. Re-export once REST has
+        // finished so a reusable block's sync status and pattern categories
+        // reach the repository on the same save. (Unchanged content is a no-op.)
+        add_action( 'rest_after_insert_wp_block', array( $this->controller, 'export_rest_post' ) );
+
         add_action( 'wp_ajax_nopriv_wghs_push_request', array( $this->controller, 'pull_posts' ) );
         add_action( 'wghs_export', array( $this->controller, 'export_all' ), 10, 2 );
         add_action( 'wghs_import', array( $this->controller, 'import_master' ), 10, 2 );

@@ -52,3 +52,18 @@ function wghs_git_sha( $content ) {
     $len = strlen( $content );
     return sha1( "blob $len\0$content" );
 }
+
+/**
+ * Whether a post type's content is exported/imported verbatim, with no
+ * Markdown conversion in either direction.
+ *
+ * Reusable blocks (wp_block) hold raw block markup whose
+ * <!-- wp:... {json} --> delimiters must survive a round trip byte-for-byte.
+ *
+ * @param  string $post_type
+ * @return bool
+ */
+function wghs_is_raw_content_type( $post_type ) {
+    $types = apply_filters( 'wghs_raw_content_post_types', array( 'wp_block' ) );
+    return in_array( $post_type, $types, true );
+}

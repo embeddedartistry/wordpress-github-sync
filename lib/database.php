@@ -30,7 +30,8 @@ class Wordpress_GitHub_Sync_Database {
         'lesson',
         'fieldatlas',
         'product',
-        'product_variation'
+        'product_variation',
+        'wp_block'
     );
 
     /**
@@ -290,6 +291,11 @@ class Wordpress_GitHub_Sync_Database {
             }
         }
 
+        // Reusable block (wp_block) metadata
+        if ( 'wp_block' === $post_type ) {
+            $this->import_block_meta( $post_id, $meta );
+        }
+
         // Product / product_variation metadata (WooCommerce)
         if ( ( 'product' === $post_type || 'product_variation' === $post_type ) && function_exists( 'wc_delete_product_transients' ) ) {
             $this->import_product_meta( $post_id, $post_type, $meta );
@@ -297,6 +303,37 @@ class Wordpress_GitHub_Sync_Database {
         }
 
         return true;
+    }
+
+    /**
+     * Writes reusable block (wp_block) metadata from imported frontmatter.
+     *
+     * `sync_status` maps to wp_pattern_sync_status: "synced" (the default,
+     * stored as an absent meta key) or "unsynced". `pattern_categories` maps
+     * to the wp_pattern_category taxonomy. Keys missing from the frontmatter
+     * leave the stored values untouched.
+     *
+     * @param int   $post_id
+     * @param array $meta
+     */
+    protected function import_block_meta( $post_id, $meta ) {
+        if ( array_key_exists( 'sync_status', $meta ) ) {
+            if ( 'unsynced' === $meta['sync_status'] ) {
+                update_post_meta( $post_id, 'wp_pattern_sync_status', 'unsynced' );
+            } else {
+                delete_post_meta( $post_id, 'wp_pattern_sync_status' );
+            }
+        }
+
+        if ( array_key_exists( 'pattern_categories', $meta ) && taxonomy_exists( 'wp_pattern_category' ) ) {
+            $cats = $meta['pattern_categories'];
+            if ( empty( $cats ) ) {
+                $cats = array();
+            } elseif ( ! is_array( $cats ) ) {
+                $cats = array( $cats );
+            }
+            wp_set_object_terms( $post_id, $cats, 'wp_pattern_category' );
+        }
     }
 
     /**

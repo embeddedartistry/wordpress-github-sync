@@ -164,7 +164,10 @@ class Wordpress_GitHub_Sync_Blob {
             $this->post_content = $content = array_pop( $matches );
         }
 
-        if ( function_exists( 'wpmarkdown_markdown_to_html' ) ) {
+        $meta = $this->meta();
+        $layout = isset( $meta['layout'] ) ? $meta['layout'] : '';
+
+        if ( ! wghs_is_raw_content_type( $layout ) && function_exists( 'wpmarkdown_markdown_to_html' ) ) {
             $content = wpmarkdown_markdown_to_html( $content );
         }
 
