@@ -67,3 +67,19 @@ function wghs_is_raw_content_type( $post_type ) {
     $types = apply_filters( 'wghs_raw_content_post_types', array( 'wp_block' ) );
     return in_array( $post_type, $types, true );
 }
+
+/**
+ * Testimonial fields (keys of sp_tpro_meta_options) that are never exported
+ * to the repository, and are ignored on import.
+ *
+ * These are a reviewer's private contact details and form bookkeeping; the
+ * stored values are preserved when a testimonial is imported.
+ *
+ * @return string[]
+ */
+function wghs_testimonial_private_fields() {
+    return apply_filters(
+        'wghs_testimonial_private_fields',
+        array( 'tpro_email', 'tpro_phone', 'tpro_client_checkbox', 'tpro_form_id' )
+    );
+}

@@ -26,6 +26,7 @@ Specified types:
 - Glossary entries
 - WooCommerce products and product variations
 - Reusable blocks (synced patterns, `wp_block`)
+- Testimonials (`spt_testimonial`, from ea-testimonials)
 
 Caveats:
 
@@ -79,6 +80,25 @@ The body is the raw block markup, written and read verbatim: Markdown conversion
 `link`, `tags`, and `categories` are omitted, as they do not apply to blocks.
 
 The block editor saves through REST, which writes post meta and terms after `save_post` fires, so the plugin re-exports on `rest_after_insert_wp_block`. An unchanged file is not recommitted.
+
+## Testimonials
+
+Published testimonials are synced bidirectionally to:
+
+```
+testimonials/<slug>.md
+```
+
+The body is the testimonial text. ea-testimonials stores every other field in one serialized `sp_tpro_meta_options` array; it is exported as a `testimonial` map (e.g. `tpro_name`, `tpro_designation`, `tpro_company_name`, `tpro_rating`, `tpro_website`, `testimonial_clients_location`). The frontmatter also has:
+
+- `testimonial_groups`: names of `testimonial_cat` terms
+- `featured_image_id`: the reviewer photo's attachment ID
+
+Private fields are never exported: `tpro_email`, `tpro_phone`, `tpro_client_checkbox`, and `tpro_form_id` (adjust with the `wghs_testimonial_private_fields` filter). On import, the `testimonial` map is merged into the stored array, so those fields keep their values; private keys in the frontmatter are ignored.
+
+Pending (unapproved) form submissions are not exported, because only published posts are. An untitled testimonial is named by its post ID.
+
+`save_post` export runs at priority 20 so the testimonial options metabox, which saves at the default priority and registers after this plugin, has written its meta first.
 
 ## WooCommerce Products
 

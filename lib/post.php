@@ -259,6 +259,9 @@ class Wordpress_GitHub_Sync_Post {
             case 'wp_block':
                 $name = 'reusable-blocks';
                 break;
+            case 'spt_testimonial':
+                $name = 'testimonials';
+                break;
             case 'product_variation':
                 $parent_id = $this->post->post_parent;
                 if ( $parent_id ) {
@@ -311,7 +314,11 @@ class Wordpress_GitHub_Sync_Post {
             return $this->name();
         }
 
-        return sanitize_title( get_the_title( $this->post ) );
+        $name = sanitize_title( get_the_title( $this->post ) );
+
+        // Untitled posts (e.g. form-submitted testimonials) would otherwise
+        // produce a bare ".md" filename.
+        return '' !== $name ? $name : (string) $this->id;
     }
 
     /**
@@ -482,6 +489,33 @@ class Wordpress_GitHub_Sync_Post {
                 if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) {
                     $meta['pattern_categories'] = $terms;
                 }
+            }
+        }
+
+        // Testimonial metadata (ea-testimonials). The plugin keeps every
+        // field in one serialized sp_tpro_meta_options array; export it as a
+        // `testimonial` map, minus private contact fields.
+        if ( 'spt_testimonial' === get_post_type( $this->post ) ) {
+            unset( $meta['link'], $meta['tags'], $meta['categories'] );
+
+            $options = get_post_meta( $this->id, 'sp_tpro_meta_options', true );
+            if ( is_array( $options ) ) {
+                $options = array_diff_key( $options, array_flip( wghs_testimonial_private_fields() ) );
+                if ( ! empty( $options ) ) {
+                    $meta['testimonial'] = $options;
+                }
+            }
+
+            if ( taxonomy_exists( 'testimonial_cat' ) ) {
+                $groups = wp_get_object_terms( $this->id, 'testimonial_cat', array( 'fields' => 'names' ) );
+                if ( ! is_wp_error( $groups ) && ! empty( $groups ) ) {
+                    $meta['testimonial_groups'] = $groups;
+                }
+            }
+
+            $thumb_id = get_post_thumbnail_id( $this->id );
+            if ( $thumb_id ) {
+                $meta['featured_image_id'] = (int) $thumb_id;
             }
         }
 

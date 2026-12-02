@@ -135,7 +135,11 @@ class Wordpress_GitHub_Sync {
         add_action( 'init', array( $this, 'l10n' ) );
 
         // Controller actions.
-        add_action( 'save_post', array( $this->controller, 'export_post' ) );
+        // Priority 20: plugins that save their own meta boxes on save_post at
+        // the default priority (e.g. the testimonial "Testimonial Options"
+        // box, registered on init, after this plugin boots) must write their
+        // meta before we read it for export.
+        add_action( 'save_post', array( $this->controller, 'export_post' ), 20 );
         add_action( 'delete_post', array( $this->controller, 'delete_post' ) );
 
         // The block editor saves through REST, which writes post meta and

@@ -70,7 +70,7 @@ class Wordpress_GitHub_Sync_Controller {
         }
 
         $this->app->semaphore()->lock();
-        remove_action( 'save_post', array( $this, 'export_post' ) );
+        remove_action( 'save_post', array( $this, 'export_post' ), 20 );
         remove_action( 'delete_post', array( $this, 'delete_post' ) );
 
         // Here we set the user ID to the configured default so that when we
@@ -109,7 +109,7 @@ class Wordpress_GitHub_Sync_Controller {
         }
 
         $this->app->semaphore()->lock();
-        remove_action( 'save_post', array( $this, 'export_post' ) );
+        remove_action( 'save_post', array( $this, 'export_post' ), 20 );
         remove_action( 'delete_post', array( $this, 'delete_post' ) );
 
         if ( $user_id ) {

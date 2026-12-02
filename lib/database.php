@@ -31,7 +31,8 @@ class Wordpress_GitHub_Sync_Database {
         'fieldatlas',
         'product',
         'product_variation',
-        'wp_block'
+        'wp_block',
+        'spt_testimonial'
     );
 
     /**
@@ -296,6 +297,11 @@ class Wordpress_GitHub_Sync_Database {
             $this->import_block_meta( $post_id, $meta );
         }
 
+        // Testimonial metadata (ea-testimonials)
+        if ( 'spt_testimonial' === $post_type ) {
+            $this->import_testimonial_meta( $post_id, $meta );
+        }
+
         // Product / product_variation metadata (WooCommerce)
         if ( ( 'product' === $post_type || 'product_variation' === $post_type ) && function_exists( 'wc_delete_product_transients' ) ) {
             $this->import_product_meta( $post_id, $post_type, $meta );
@@ -333,6 +339,52 @@ class Wordpress_GitHub_Sync_Database {
                 $cats = array( $cats );
             }
             wp_set_object_terms( $post_id, $cats, 'wp_pattern_category' );
+        }
+    }
+
+    /**
+     * Writes testimonial (spt_testimonial) metadata from imported frontmatter.
+     *
+     * The `testimonial` map is merged into the stored sp_tpro_meta_options
+     * array rather than replacing it, so private fields that export leaves
+     * out (see wghs_testimonial_private_fields()) are preserved. Private
+     * fields present in the frontmatter are ignored.
+     *
+     * @param int   $post_id
+     * @param array $meta
+     */
+    protected function import_testimonial_meta( $post_id, $meta ) {
+        if ( isset( $meta['testimonial'] ) && is_array( $meta['testimonial'] ) ) {
+            $stored = get_post_meta( $post_id, 'sp_tpro_meta_options', true );
+            if ( ! is_array( $stored ) ) {
+                $stored = array();
+            }
+
+            $incoming = array_diff_key( $meta['testimonial'], array_flip( wghs_testimonial_private_fields() ) );
+
+            update_post_meta( $post_id, 'sp_tpro_meta_options', array_merge( $stored, $incoming ) );
+        }
+
+        if ( array_key_exists( 'testimonial_groups', $meta ) && taxonomy_exists( 'testimonial_cat' ) ) {
+            $groups = $meta['testimonial_groups'];
+            if ( empty( $groups ) ) {
+                $groups = array();
+            } elseif ( ! is_array( $groups ) ) {
+                $groups = array( $groups );
+            }
+            wp_set_object_terms( $post_id, $groups, 'testimonial_cat' );
+        }
+
+        // The featured image is the reviewer's photo.
+        if ( array_key_exists( 'featured_image_id', $meta ) ) {
+            $thumb_id = (int) $meta['featured_image_id'];
+            if ( ! $thumb_id ) {
+                delete_post_thumbnail( $post_id );
+            } elseif ( 'attachment' === get_post_type( $thumb_id ) ) {
+                set_post_thumbnail( $post_id, $thumb_id );
+            } else {
+                error_log( sprintf( __( 'featured_image_id %d not found in media library; skipping for testimonial %d.' ), $thumb_id, $post_id ) );
+            }
         }
     }
 
