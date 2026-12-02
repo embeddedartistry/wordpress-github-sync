@@ -113,6 +113,15 @@ class Wordpress_GitHub_Sync_Blob {
     }
 
     /**
+     * Sets the blob sha (the remote file's current sha, used for updates).
+     *
+     * @param string $sha
+     */
+    public function set_sha( $sha ) {
+        $this->sha = $sha;
+    }
+
+    /**
      * Return's the blob path.
      *
      * @return string

@@ -143,6 +143,35 @@ class Wordpress_GitHub_Sync_Export {
     }
 
     /**
+     * Updates an existing remote file to the blob's content.
+     *
+     * @param Wordpress_GitHub_Sync_Blob $blob
+     * @param string                     $github_path
+     * @param string                     $remote_sha  The file's current sha on GitHub.
+     *
+     * @return stdClass|true|WP_Error The API response, true if the remote
+     *                                file already matches, or an error.
+     */
+    protected function update_remote( Wordpress_GitHub_Sync_Blob $blob, $github_path, $remote_sha ) {
+        if ( wghs_git_sha( $blob->content() ) === $remote_sha ) {
+            return true;
+        }
+
+        $blob->set_sha( $remote_sha );
+
+        $message = apply_filters(
+            'wghs_commit_msg_update_post',
+            sprintf(
+                'Update %s from %s',
+                $github_path,
+                site_url()
+            )
+        ) . $this->get_commit_msg_tag();
+
+        return $this->app->api()->persist()->update_file( $blob, $message );
+    }
+
+    /**
      * Export post to github
      * @param  Wordpress_GitHub_Sync_Post $post
      * @return WP_Error|true
@@ -181,6 +210,20 @@ class Wordpress_GitHub_Sync_Export {
             if ( is_wp_error( $result ) ) {
                 return $result;
             }
+        } elseif ( ! $old_github_path && is_string( $remote_sha = $this->app->api()->fetch()->remote_sha( $github_path ) ) ) {
+            // The post has no recorded path (missing meta, or the existence
+            // check in github_path() failed on a transient API error), but the
+            // file is already on GitHub. Creating it would be rejected with
+            // 422 "sha wasn't supplied", so update it in place instead.
+            $result = $this->update_remote( $blob, $github_path, $remote_sha );
+            if ( is_wp_error( $result ) ) {
+                return $result;
+            }
+            if ( true === $result ) {
+                $post->set_sha( $remote_sha );
+                $post->set_old_github_path( $github_path );
+                return true;
+            }
         } elseif ( ! $old_github_path ) {
             // create new
             $message = apply_filters(
@@ -202,17 +245,21 @@ class Wordpress_GitHub_Sync_Export {
                 // don't export when has not changed
                 return true;
             }
-            $message = apply_filters(
-                'wghs_commit_msg_update_post',
-                sprintf(
-                    'Update %s from %s',
-                    $github_path,
-                    site_url()
-                )
-            ) . $this->get_commit_msg_tag();
-            $result = $persist->update_file( $blob, $message );
+
+            // The stored sha drifts when the file changes on GitHub directly;
+            // the Contents API rejects an update carrying a stale sha (409).
+            $remote_sha = $this->app->api()->fetch()->remote_sha( $github_path );
+            if ( is_wp_error( $remote_sha ) ) {
+                return $remote_sha;
+            }
+
+            $result = $this->update_remote( $blob, $github_path, $remote_sha );
             if ( is_wp_error( $result ) ) {
                 return $result;
+            }
+            if ( true === $result ) {
+                $post->set_sha( $remote_sha );
+                return true;
             }
         }
 
