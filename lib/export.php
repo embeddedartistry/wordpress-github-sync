@@ -108,7 +108,7 @@ class Wordpress_GitHub_Sync_Export {
 
         $result = $this->export_post( $post );
 
-        wp_set_current_user($current_user);
+        wp_set_current_user( $current_user->ID );
 
         if ( is_wp_error( $result ) ) {
             /* @var WP_Error $result */

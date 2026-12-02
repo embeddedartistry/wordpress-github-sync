@@ -82,7 +82,7 @@ class Wordpress_GitHub_Sync_Controller {
 
         $result = $this->app->import()->payload( $payload );
 
-        wp_set_current_user($current_user);
+        wp_set_current_user( $current_user->ID );
 
         $this->app->semaphore()->unlock();
 
