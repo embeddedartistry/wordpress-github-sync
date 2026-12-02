@@ -238,7 +238,9 @@ class Wordpress_GitHub_Sync_Post {
                 $course_id = Sensei()->lesson->get_course_id($this->id);
                 $course_name = get_the_title($course_id);
 				$name = 'courses/' . sanitize_title($course_name);
-				$module = Sensei()->modules->get_lesson_module($this->id);
+				// Read unfiltered: Sensei hides other teachers' modules from
+				// non-admin users in admin requests (the webhook is one).
+				$module = wghs_lesson_module($this->id);
 				if($module)
                 {
                     // We want to remove author names from module names
@@ -469,7 +471,7 @@ class Wordpress_GitHub_Sync_Post {
                 $meta['course'] = $course_name;
             }
 
-            $module = Sensei()->modules->get_lesson_module( $this->id );
+            $module = wghs_lesson_module( $this->id );
             if ( $module ) {
                 $exploded_module_name = explode( '(', $module->name );
                 $meta['module'] = trim( $exploded_module_name[0] );

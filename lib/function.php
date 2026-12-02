@@ -83,3 +83,104 @@ function wghs_testimonial_private_fields() {
         array( 'tpro_email', 'tpro_phone', 'tpro_client_checkbox', 'tpro_form_id' )
     );
 }
+
+/**
+ * Sensei module helpers.
+ *
+ * Sensei narrows module term queries to the current user's own modules when
+ * is_admin() is true and the user lacks manage_options. The webhook runs
+ * through admin-ajax (is_admin() is true), so for a course whose author is
+ * another teacher -- whose modules are separate terms with slugs like
+ * "<teacher id>-<name>" -- lookups found nothing or the wrong same-named
+ * module. Imported lessons then lost their module and were exported back
+ * to the course root without one. These helpers read modules unfiltered.
+ */
+
+/**
+ * Runs $callback with Sensei's module ownership/name filters removed.
+ *
+ * @param callable $callback
+ *
+ * @return mixed The callback's return value.
+ */
+function wghs_without_sensei_module_filters( $callback ) {
+    $filters = array();
+    if ( function_exists( 'Sensei' ) && isset( Sensei()->modules ) ) {
+        $modules = Sensei()->modules;
+        $filters = array(
+            array( 'get_terms', array( $modules, 'filter_module_terms' ), 20, 3 ),
+            array( 'get_terms', array( $modules, 'append_teacher_name_to_module' ), 70, 3 ),
+            array( 'get_object_terms', array( $modules, 'filter_course_selected_terms' ), 20, 3 ),
+        );
+    }
+
+    $removed = array();
+    foreach ( $filters as $filter ) {
+        if ( false !== has_filter( $filter[0], $filter[1] ) ) {
+            remove_filter( $filter[0], $filter[1], $filter[2] );
+            $removed[] = $filter;
+        }
+    }
+
+    try {
+        return call_user_func( $callback );
+    } finally {
+        foreach ( $removed as $filter ) {
+            add_filter( $filter[0], $filter[1], $filter[2], $filter[3] );
+        }
+    }
+}
+
+/**
+ * A module name without the " (Teacher Name)" suffix Sensei shows to admins.
+ *
+ * @param string $name
+ *
+ * @return string
+ */
+function wghs_module_base_name( $name ) {
+    $parts = explode( '(', (string) $name );
+    return trim( $parts[0] );
+}
+
+/**
+ * The lesson's module term, ignoring which user is asking.
+ *
+ * @param int $lesson_id
+ *
+ * @return WP_Term|null
+ */
+function wghs_lesson_module( $lesson_id ) {
+    return wghs_without_sensei_module_filters( function () use ( $lesson_id ) {
+        $terms = wp_get_object_terms( (int) $lesson_id, 'module' );
+        if ( is_wp_error( $terms ) || empty( $terms ) ) {
+            return null;
+        }
+        $term = reset( $terms );
+        return $term instanceof WP_Term ? $term : null;
+    } );
+}
+
+/**
+ * The module of $course_id whose name (without any teacher suffix) is $name.
+ *
+ * @param int    $course_id
+ * @param string $name
+ *
+ * @return WP_Term|null
+ */
+function wghs_course_module_by_name( $course_id, $name ) {
+    $wanted = strtolower( wghs_module_base_name( $name ) );
+    return wghs_without_sensei_module_filters( function () use ( $course_id, $wanted ) {
+        $terms = wp_get_object_terms( (int) $course_id, 'module' );
+        if ( is_wp_error( $terms ) ) {
+            return null;
+        }
+        foreach ( $terms as $term ) {
+            if ( $term instanceof WP_Term && strtolower( wghs_module_base_name( $term->name ) ) === $wanted ) {
+                return $term;
+            }
+        }
+        return null;
+    } );
+}

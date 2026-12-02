@@ -213,6 +213,40 @@ class Wordpress_GitHub_Sync_Database {
     }
 
     /**
+     * Put a lesson in the module named in its front matter.
+     *
+     * Only a module of the lesson's own course is used, matched by name
+     * without Sensei's " (Teacher)" suffix and read without Sensei's
+     * per-user filters (see wghs_without_sensei_module_filters()). A lesson
+     * already in a module of that name is left alone. When the course has no
+     * such module the lesson is not changed: a same-named module elsewhere
+     * would take it out of its course's outline.
+     *
+     * @param int    $post_id     Lesson ID.
+     * @param string $module_name Module name from the front matter.
+     */
+    protected function import_lesson_module( $post_id, $module_name ) {
+        $current = wghs_lesson_module( $post_id );
+        if ( $current && strtolower( wghs_module_base_name( $current->name ) ) === strtolower( wghs_module_base_name( $module_name ) ) ) {
+            return;
+        }
+
+        $course_id = (int) get_post_meta( $post_id, '_lesson_course', true );
+        $module    = $course_id ? wghs_course_module_by_name( $course_id, $module_name ) : null;
+
+        if ( ! $module ) {
+            error_log( sprintf( 'WGHS: lesson %d: course %d has no module named "%s"; module left unchanged.', $post_id, $course_id, $module_name ) );
+            return;
+        }
+
+        if ( function_exists( 'Sensei' ) && isset( Sensei()->course_lessons_repository ) ) {
+            Sensei()->course_lessons_repository->set_lesson_module( (int) $post_id, (int) $module->term_id );
+        } else {
+            wp_set_object_terms( $post_id, (int) $module->term_id, 'module' );
+        }
+    }
+
+    /**
      * Save an post to database
      * and associates their author as well as their latest
      *
@@ -281,14 +315,7 @@ class Wordpress_GitHub_Sync_Database {
             }
 
             if ( ! empty( $meta['module'] ) ) {
-                $module_slug = sanitize_title( $meta['module'] );
-                $module_term = get_term_by( 'slug', $module_slug, 'module' );
-                if ( ! $module_term ) {
-                    $module_term = get_term_by( 'name', $meta['module'], 'module' );
-                }
-                if ( $module_term ) {
-                    wp_set_object_terms( $post_id, $module_term->term_id, 'module' );
-                }
+                $this->import_lesson_module( $post_id, $meta['module'] );
             }
         }
 
