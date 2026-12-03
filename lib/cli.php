@@ -151,6 +151,43 @@ class Wordpress_GitHub_Sync_CLI extends WP_CLI_Command {
         WP_CLI::success( __( 'Media index pushed to GitHub.', 'wordpress-github-sync' ) );
     }
 
+    /**
+     * Exports every widget placed in a sidebar to widgets/<widget-id>.md and
+     * deletes files for widgets that are no longer active. Use this on first
+     * run to seed widgets/.
+     *
+     * ## OPTIONS
+     *
+     * [--force]
+     * : Compare every file against GitHub, not only those changed since the
+     * last export.
+     *
+     * ## EXAMPLES
+     *
+     *     wp wghs widgets_export
+     *     wp wghs widgets_export --force
+     *
+     * @subcommand widgets_export
+     */
+    public function widgets_export( $args, $assoc_args ) {
+        wp_set_current_user( (int) get_option( 'wghs_default_user' ) );
+
+        if ( isset( $assoc_args['force'] ) ) {
+            $this->app->widgets()->reset_state();
+        }
+
+        $count = count( $this->app->widgets()->build_files() );
+        WP_CLI::line( sprintf( __( 'Exporting %d active widgets.', 'wordpress-github-sync' ), $count ) );
+
+        $result = $this->app->widgets()->flush();
+
+        if ( is_wp_error( $result ) ) {
+            WP_CLI::error( $result->get_error_message() );
+        }
+
+        WP_CLI::success( __( 'Widgets exported to GitHub.', 'wordpress-github-sync' ) );
+    }
+
     public function prime( $args, $assoc_args ) {
         if ( isset( $assoc_args['branch'] ) ) {
             WP_CLI::line( __( 'Starting branch import.', 'wordpress-github-sync' ) );

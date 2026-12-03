@@ -27,6 +27,7 @@ Specified types:
 - WooCommerce products and product variations
 - Reusable blocks (synced patterns, `wp_block`)
 - Testimonials (`spt_testimonial`, from ea-testimonials)
+- Widgets (export only; see [Widgets](#widgets))
 
 Caveats:
 
@@ -113,6 +114,29 @@ Private fields are never exported: `tpro_email`, `tpro_phone`, `tpro_client_chec
 Pending (unapproved) form submissions are not exported, because only published posts are. An untitled testimonial is named by its post ID.
 
 `save_post` export runs at priority 20 so the testimonial options metabox, which saves at the default priority and registers after this plugin, has written its meta first.
+
+## Widgets
+
+Widgets are not posts: their settings live in `widget_<id_base>` options and their placement in `sidebars_widgets`. The plugin exports every widget placed in a sidebar, legacy (classic) and block widgets alike, to:
+
+```
+widgets/<widget-id>.md
+```
+
+The frontmatter carries `id`, `type` (the widget's `id_base`), `name`, `sidebar`, `sidebar_name`, `position` (zero-based order within the sidebar), `title`, and the remaining instance settings under `settings` (including Jetpack Widget Visibility `conditions`). The body is the widget's markup, verbatim, for types that have one: Text (`text`), Custom HTML and block widgets (`content`). Add others with the `wghs_widget_body_keys` filter; adjust frontmatter with `wghs_widget_meta`.
+
+This is **export only**. `widgets/` is not an importable prefix, so editing a widget file on GitHub does not change the site.
+
+- Any change to a widget or sidebar option marks the set dirty; changed files are pushed once on shutdown. The last-pushed sha of each file is kept in the `_wghs_widget_shas` option, so unchanged widgets make no API calls.
+- Widgets in "Inactive widgets", or orphaned from a sidebar the theme no longer registers, are not exported. When a widget is deleted or deactivated, its file is deleted from the repo.
+
+Seed `widgets/` once after installing or upgrading:
+
+```
+$ wp wghs widgets_export
+```
+
+`--force` forgets the cached shas and compares every file against GitHub.
 
 ## WooCommerce Products
 

@@ -17,6 +17,12 @@ if ( file_exists( $path ) ) {
     require_once( $path );
 }
 
+// Added after the classmap was last generated on some installs; load it
+// directly so a deploy does not need `composer dump-autoload` to pick it up.
+if ( ! class_exists( 'Wordpress_GitHub_Sync_Widgets' ) ) {
+    require_once( dirname( __FILE__ ) . '/lib/widgets.php' );
+}
+
 add_action( 'plugins_loaded', array( new Wordpress_GitHub_Sync, 'boot' ) );
 
 class Wordpress_GitHub_Sync {
@@ -109,6 +115,13 @@ class Wordpress_GitHub_Sync {
     protected $media_index;
 
     /**
+     * Widgets exporter.
+     *
+     * @var Wordpress_GitHub_Sync_Widgets
+     */
+    protected $widgets;
+
+    /**
      * Called at load time, hooks into WP core
      */
     public function __construct() {
@@ -162,6 +175,13 @@ class Wordpress_GitHub_Sync {
             add_action( 'attachment_updated', $mark_dirty );
             add_action( 'delete_attachment', $mark_dirty );
         }
+
+        // Widgets → widgets/<widget-id>.md. Widget settings and placement are
+        // options, not posts; any change marks the set dirty and the push
+        // happens once on shutdown.
+        $option_changed = array( $this->widgets(), 'option_changed' );
+        add_action( 'added_option', $option_changed );
+        add_action( 'updated_option', $option_changed );
         // Uncomment below to enable the "edit" button going to GitHub. I don't want it right now.
         // The reason being the Wordpress view gives me the control I need for things like
         // field atlas, courses, tooltips, etc.
@@ -415,6 +435,19 @@ class Wordpress_GitHub_Sync {
         }
 
         return $this->media_index;
+    }
+
+    /**
+     * Lazy-load the Widgets object.
+     *
+     * @return Wordpress_GitHub_Sync_Widgets
+     */
+    public function widgets() {
+        if ( ! $this->widgets ) {
+            $this->widgets = new Wordpress_GitHub_Sync_Widgets( $this );
+        }
+
+        return $this->widgets;
     }
 
     /**
