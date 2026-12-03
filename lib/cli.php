@@ -152,9 +152,9 @@ class Wordpress_GitHub_Sync_CLI extends WP_CLI_Command {
     }
 
     /**
-     * Exports every widget placed in a sidebar to widgets/<widget-id>.md and
-     * deletes files for widgets that are no longer active. Use this on first
-     * run to seed widgets/.
+     * Exports every widget instance to widgets/<sidebar-id>/<widget-id>.md
+     * and deletes files for widgets that no longer exist or have moved. Use
+     * this on first run to seed widgets/.
      *
      * ## OPTIONS
      *
@@ -177,7 +177,7 @@ class Wordpress_GitHub_Sync_CLI extends WP_CLI_Command {
         }
 
         $count = count( $this->app->widgets()->build_files() );
-        WP_CLI::line( sprintf( __( 'Exporting %d active widgets.', 'wordpress-github-sync' ), $count ) );
+        WP_CLI::line( sprintf( __( 'Exporting %d widgets.', 'wordpress-github-sync' ), $count ) );
 
         $result = $this->app->widgets()->flush();
 

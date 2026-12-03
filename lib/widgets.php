@@ -1,11 +1,11 @@
 <?php
 /**
- * Widget export: one file per active widget under widgets/ in the repo.
+ * Widget export: one file per widget under widgets/ in the repo.
  *
  * Widgets are not posts. Their settings live in `widget_<id_base>` options
  * and their placement in `sidebars_widgets`, so the post export pipeline
- * cannot see them. This exports each widget placed in a sidebar to
- * `widgets/<widget-id>.md`:
+ * cannot see them. This exports every stored widget instance to
+ * `widgets/<sidebar-id>/<widget-id>.md`:
  *
  * - Frontmatter: widget id, type (id_base), display name, sidebar, position,
  *   and the widget's remaining settings (title, Jetpack visibility
@@ -13,10 +13,14 @@
  * - Body: the widget's markup, verbatim, for widgets that carry one (Text:
  *   `text`; Custom HTML and block widgets: `content`).
  *
+ * Every sidebar key in `sidebars_widgets` gets a folder, whether or not the
+ * theme registers it: `wp_inactive_widgets/`, `orphaned_widgets_N/`, and
+ * Content Aware Sidebars' `ca-sidebar-N/` included. Instances stored in a
+ * `widget_*` option but placed in no sidebar go to `unassigned/`.
+ *
  * Export only: widgets/ is not in the importable prefixes, so edits made on
- * GitHub are not pulled back into WordPress. Widgets in "Inactive widgets",
- * or orphaned from a sidebar the theme no longer registers, are not exported;
- * a file whose widget is removed or deactivated is deleted from the repo.
+ * GitHub are not pulled back into WordPress. A file whose widget is deleted
+ * or moved is removed from (or moved within) the repo.
  *
  * Like the media index, any change marks the set dirty and the push happens
  * once, on shutdown, so a batch of widget saves in one request is one pass.
@@ -139,7 +143,7 @@ class Wordpress_GitHub_Sync_Widgets {
     }
 
     /**
-     * Renders the file for every widget placed in an active sidebar.
+     * Renders the file for every stored widget instance.
      *
      * @return array path => file content.
      */
@@ -148,37 +152,95 @@ class Wordpress_GitHub_Sync_Widgets {
 
         $sidebars = wp_get_sidebars_widgets();
         $files    = array();
+        $placed   = array();
 
         foreach ( $sidebars as $sidebar_id => $widget_ids ) {
-            if ( 'wp_inactive_widgets' === $sidebar_id || 0 === strpos( $sidebar_id, 'orphaned_widgets' ) ) {
-                continue;
-            }
             if ( ! is_array( $widget_ids ) ) {
+                // e.g. array_version.
                 continue;
             }
 
-            $sidebar_name = isset( $wp_registered_sidebars[ $sidebar_id ]['name'] )
-                ? $wp_registered_sidebars[ $sidebar_id ]['name']
-                : '';
+            if ( isset( $wp_registered_sidebars[ $sidebar_id ]['name'] ) ) {
+                $sidebar_name = $wp_registered_sidebars[ $sidebar_id ]['name'];
+            } elseif ( 'wp_inactive_widgets' === $sidebar_id ) {
+                $sidebar_name = 'Inactive widgets';
+            } else {
+                $sidebar_name = '';
+            }
 
             foreach ( array_values( $widget_ids ) as $position => $widget_id ) {
+                $placed[ $widget_id ] = true;
                 $file = $this->render( $widget_id, $sidebar_id, $sidebar_name, $position );
                 if ( null !== $file ) {
-                    $files[ self::DIR . '/' . sanitize_file_name( $widget_id ) . '.md' ] = $file;
+                    $files[ $this->path( $sidebar_id, $widget_id ) ] = $file;
                 }
             }
         }
 
+        foreach ( $this->stored_widget_ids() as $widget_id ) {
+            if ( isset( $placed[ $widget_id ] ) ) {
+                continue;
+            }
+            $file = $this->render( $widget_id, '', '', null );
+            if ( null !== $file ) {
+                $files[ $this->path( 'unassigned', $widget_id ) ] = $file;
+            }
+        }
+
+        ksort( $files );
         return $files;
+    }
+
+    /**
+     * Repo path for a widget's file.
+     *
+     * @param string $folder    Sidebar id, or "unassigned".
+     * @param string $widget_id
+     *
+     * @return string
+     */
+    protected function path( $folder, $widget_id ) {
+        return self::DIR . '/' . sanitize_file_name( $folder ) . '/' . sanitize_file_name( $widget_id ) . '.md';
+    }
+
+    /**
+     * Ids of every widget instance stored in a `widget_*` option, including
+     * those of widget types no active plugin registers any more.
+     *
+     * @return string[]
+     */
+    protected function stored_widget_ids() {
+        global $wpdb;
+
+        $names = $wpdb->get_col(
+            "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'widget\\_%'"
+        );
+
+        $ids = array();
+        foreach ( (array) $names as $name ) {
+            $id_base   = substr( $name, strlen( 'widget_' ) );
+            $instances = get_option( $name );
+            if ( '' === $id_base || ! is_array( $instances ) ) {
+                continue;
+            }
+            foreach ( $instances as $number => $instance ) {
+                // Skip _multiwidget and anything that is not an instance.
+                if ( is_int( $number ) && is_array( $instance ) ) {
+                    $ids[] = $id_base . '-' . $number;
+                }
+            }
+        }
+
+        return $ids;
     }
 
     /**
      * Renders one widget as frontmatter plus body.
      *
      * @param string $widget_id    e.g. text-3, custom_html-2, block-7.
-     * @param string $sidebar_id
+     * @param string $sidebar_id   Empty for an instance in no sidebar.
      * @param string $sidebar_name
-     * @param int    $position     Zero-based order within the sidebar.
+     * @param int|null $position   Zero-based order within the sidebar.
      *
      * @return string|null Null if the widget's settings cannot be found.
      */
@@ -215,11 +277,13 @@ class Wordpress_GitHub_Sync_Widgets {
             $meta['name'] = wp_strip_all_tags( $wp_registered_widgets[ $widget_id ]['name'] );
         }
 
-        $meta['sidebar'] = $sidebar_id;
-        if ( $sidebar_name ) {
-            $meta['sidebar_name'] = wp_strip_all_tags( $sidebar_name );
+        if ( '' !== $sidebar_id ) {
+            $meta['sidebar'] = $sidebar_id;
+            if ( $sidebar_name ) {
+                $meta['sidebar_name'] = wp_strip_all_tags( $sidebar_name );
+            }
+            $meta['position'] = $position;
         }
-        $meta['position'] = $position;
 
         if ( isset( $settings['title'] ) ) {
             $meta['title'] = $settings['title'];

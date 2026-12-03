@@ -117,18 +117,20 @@ Pending (unapproved) form submissions are not exported, because only published p
 
 ## Widgets
 
-Widgets are not posts: their settings live in `widget_<id_base>` options and their placement in `sidebars_widgets`. The plugin exports every widget placed in a sidebar, legacy (classic) and block widgets alike, to:
+Widgets are not posts: their settings live in `widget_<id_base>` options and their placement in `sidebars_widgets`. The plugin exports every stored widget instance, legacy (classic) and block widgets alike, grouped by sidebar:
 
 ```
-widgets/<widget-id>.md
+widgets/<sidebar-id>/<widget-id>.md
 ```
+
+Every key in `sidebars_widgets` gets a folder, registered or not: theme sidebars (`sidebar-1` is the Blog Sidebar), Content Aware Sidebars (`ca-sidebar-<post-id>`), `wp_inactive_widgets`, and `orphaned_widgets_<n>`. Instances stored in a `widget_*` option but placed in no sidebar go to `unassigned/`, without `sidebar` or `position`.
 
 The frontmatter carries `id`, `type` (the widget's `id_base`), `name`, `sidebar`, `sidebar_name`, `position` (zero-based order within the sidebar), `title`, and the remaining instance settings under `settings` (including Jetpack Widget Visibility `conditions`). The body is the widget's markup, verbatim, for types that have one: Text (`text`), Custom HTML and block widgets (`content`). Add others with the `wghs_widget_body_keys` filter; adjust frontmatter with `wghs_widget_meta`.
 
 This is **export only**. `widgets/` is not an importable prefix, so editing a widget file on GitHub does not change the site.
 
 - Any change to a widget or sidebar option marks the set dirty; changed files are pushed once on shutdown. The last-pushed sha of each file is kept in the `_wghs_widget_shas` option, so unchanged widgets make no API calls.
-- Widgets in "Inactive widgets", or orphaned from a sidebar the theme no longer registers, are not exported. When a widget is deleted or deactivated, its file is deleted from the repo.
+- When a widget is deleted, its file is deleted from the repo; when it moves to another sidebar, its file moves to that sidebar's folder.
 
 Seed `widgets/` once after installing or upgrading:
 
