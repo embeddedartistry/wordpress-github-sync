@@ -137,9 +137,17 @@ class Wordpress_GitHub_Sync_Widgets {
     /**
      * Forgets what was last pushed, so the next flush compares every file
      * against GitHub instead of skipping ones it believes are current.
+     *
+     * Keeps the paths: they are how flush() knows which files to delete
+     * once their widgets are gone or have moved.
      */
     public function reset_state() {
-        delete_option( self::STATE_OPTION );
+        $state = get_option( self::STATE_OPTION, array() );
+        if ( ! is_array( $state ) ) {
+            $state = array();
+        }
+
+        update_option( self::STATE_OPTION, array_fill_keys( array_keys( $state ), '' ), false );
     }
 
     /**

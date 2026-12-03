@@ -138,7 +138,7 @@ Seed `widgets/` once after installing or upgrading:
 $ wp wghs widgets_export
 ```
 
-`--force` forgets the cached shas and compares every file against GitHub.
+`--force` forgets the cached shas and compares every file against GitHub. It keeps the list of exported paths, so files for removed or moved widgets are still deleted.
 
 ## WooCommerce Products
 
